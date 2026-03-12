@@ -8,9 +8,13 @@ TestSpec 完整测试工作流 - 从需求到归档的一站式测试流程。
 1. 新建测试工作 → 创建变更目录和 proposal.md
    ↓ [确认继续]
 2. 需求分析 → 生成 requirements-analysis.md
-   ↓ [确认继续]
-3. 编写测试点 → 生成 specs/testpoints.md
-   ↓ [确认继续]
+   ↓ [选择测试类型]
+   ├─ 2.5 性能测试建模 → 生成 specs/perf-spec.md (可选分支)
+   │   ↓ [生成压测脚本]
+   │   2.6 性能监控与分析 → 解析压测结果，生成 perf-report.md
+   │   ↓ [继续功能测试或结束]
+   └─ 3. 编写测试点 → 生成 specs/testpoints.md
+       ↓ [确认继续]
 4. 生成测试用例 → 导出 Excel/XMind 到 artifacts/
    ↓ [用户执行测试并填写结果]
 5. 生成测试报告 → 生成 report.md
@@ -161,14 +165,305 @@ TestSpec 完整测试工作流 - 从需求到归档的一站式测试流程。
 > 
 > 已完成需求分析，识别了 X 个功能模块和 Y 个可测项。
 > 
-> **下一步：编写测试点**
+> **下一步选择：**
 > 
 > 选项：
-> - `继续` - 进入步骤 3（编写测试点）
+> - `功能测试` - 进入步骤 3（编写功能测试点）
+> - `性能测试` - 进入步骤 2.5（性能测试建模）
 > - `暂停` - 稍后继续
 > - `修改` - 修改 requirements-analysis.md 后再继续
 
-如果选择"继续"，进入步骤 3。
+如果选择"功能测试"，进入步骤 3。如果选择"性能测试"，进入步骤 2.5。
+
+---
+
+## 步骤 2.5：性能测试建模（可选分支）
+
+**目标**：基于需求分析生成性能测试规格，将业务需求转化为可度量的负载模型
+
+### 执行
+
+1. **读取上下文**
+   - 读取 `testspec/changes/<name>/requirements-analysis.md`（必须）
+   - 读取 `testspec/changes/<name>/proposal.md`（了解业务背景）
+
+2. **业务场景筛选**
+
+   从需求分析中识别需要性能测试的场景：
+   - **高频核心路径**：如登录、下单、支付、搜索
+   - **高资源消耗点**：如大数据量查询、复杂计算、文件上传
+   - **入口流量点**：系统对外的第一个触点（如网关、首页）
+
+3. **构建负载模型**
+
+   根据业务场景构建负载模型：
+   - **单一模型**：针对某个具体接口的极限压力测试
+   - **混合模型**：模拟真实用户行为（如：30% 浏览，50% 搜索，20% 下单）
+   - **压力曲线**：阶梯压力、震荡压力、恒定压力
+
+4. **生成 perf-spec.md**
+
+   在 `testspec/changes/<name>/specs/perf-spec.md` 创建：
+
+   ```markdown
+   # 性能测试规格：<标题>
+
+   ## 1. 压测目标
+   - 验证系统在 X 并发下的稳定性
+   - 关键链路：<引用需求分析中的可测项>
+
+   ## 2. 负载模型 (Workload Model)
+   | 接口名称 | 调用比例 | 目标 TPS | 响应时间要求 |
+   |---------|---------|---------|-------------|
+   | /api/v1/login | 20% | 200 | < 100ms |
+   | /api/v1/search | 80% | 800 | < 300ms |
+
+   ## 3. 资源规格
+   - 压测机配置：8C 16G (x3)
+   - 数据库状态：已铺底 500W 条记录
+   - 缓存状态：冷启动/热加载
+
+   ## 4. 判定标准 (SLA)
+   - 核心链路 RT P99 < 500ms
+   - CPU 利用率 < 70%
+   - 无 OOM 或明显的内存泄漏
+   ```
+
+   详细模板见：`.kiro/skills/testspec-perf/reference/perf-spec-template.md`
+
+### 输出
+
+```
+## ✓ 步骤 2.5 完成：性能测试规格已生成
+
+**文件：** testspec/changes/<name>/specs/perf-spec.md
+
+### 性能建模内容
+- 关键性能场景：X 个
+- 负载模型类型：混合模型/单一模型
+- 目标 TPS：Y/s
+- 核心接口响应时间要求：< Z ms
+```
+
+### 确认继续
+
+使用 **AskUserQuestion tool** 询问：
+
+> **步骤 2.5 已完成。**
+> 
+> 已生成性能测试规格，定义了负载模型和性能指标。
+> 
+> **下一步：生成压测脚本**
+> 
+> 选项：
+> - `生成脚本` - 生成 Locust/K6/JMeter 压测脚本
+> - `功能测试` - 进入步骤 3（编写功能测试点）
+> - `暂停` - 稍后继续
+> - `修改` - 修改 perf-spec.md 后再继续
+
+如果选择"生成脚本"，调用 testspec-perf-script 生成压测脚本到 artifacts/，然后进入步骤 2.6。
+如果选择"功能测试"，进入步骤 3。
+
+---
+
+## 步骤 2.6：性能监控与分析（性能测试分支）
+
+**目标**：解析压测结果，与 SLA 规格对比，生成性能分析报告
+
+### 前置条件
+
+- 已完成步骤 2.5（性能测试建模）
+- 已生成压测脚本（可选）
+- 用户已执行压测并产生结果文件
+
+### 执行
+
+1. **检测压测结果文件**
+
+   按优先级检测以下文件：
+   - `artifacts/k6-results.json`（K6 结果，推荐）
+   - `artifacts/locust-stats.json`（Locust 结果）
+   - `artifacts/results.jtl`（JMeter 结果）
+
+   如果未找到结果文件，询问用户：
+   - 是否已完成压测执行
+   - 结果文件的具体路径
+   - 或提供手动输入性能数据的选项
+
+2. **读取性能规格**
+
+   读取 `testspec/changes/<name>/specs/perf-spec.md`，提取：
+   - 目标 TPS/RPS
+   - 响应时间阈值（P95/P99）
+   - 错误率限制
+   - 资源利用率要求
+
+3. **解析压测数据**
+
+   根据检测到的文件格式，调用对应的分析脚本：
+
+   **K6 结果分析（推荐）：**
+   ```bash
+   python skills/testspec-perf-analysis/scripts/analyze_k6_results.py \
+     --spec-file testspec/changes/<name>/specs/perf-spec.md \
+     --results-file testspec/changes/<name>/artifacts/k6-results.json \
+     --output testspec/changes/<name>/perf-report.md
+   ```
+
+   **其他格式：**
+   - Locust：解析 CSV 或 JSON 统计数据
+   - JMeter：解析 JTL 文件
+
+4. **SLA 对比分析**
+
+   将实际指标与 perf-spec.md 中的目标进行对比：
+   - 响应时间是否满足 P95/P99 要求
+   - TPS 是否达到目标值
+   - 错误率是否低于阈值
+   - 资源利用率是否在合理范围
+
+5. **质量门禁判定**
+
+   - **PASS**：所有 P0 指标达标
+   - **WARNING**：P1 指标不达标但 P0 达标
+   - **FAIL**：任一 P0 指标不达标
+
+6. **生成性能分析报告**
+
+   在 `testspec/changes/<name>/perf-report.md` 创建：
+
+   ```markdown
+   # 性能测试分析报告：<标题>
+
+   ## 执行概要
+   - 执行时间：YYYY-MM-DD HH:MM:SS
+   - 压测工具：K6 / Locust / JMeter
+   - 测试环境：<环境信息>
+   - 压测时长：X 分钟
+   - 并发用户数：X
+
+   ## 质量门禁结果
+
+   ### 整体判定：✅ PASS / ⚠️ WARNING / ❌ FAIL
+   - P0 指标：✅ 全部通过 / ❌ 存在不通过
+   - P1 指标：✅ 全部通过 / ❌ 存在不通过
+   - P2 指标：✅ 全部通过 / ❌ 存在不通过
+
+   ## 性能指标对比
+
+   ### 响应时间分析
+   | 接口名称 | 目标 P95 | 实际 P95 | 目标 P99 | 实际 P99 | 状态 |
+   |---------|---------|---------|---------|---------|------|
+   | 用户登录 | < 100ms | 85ms | < 150ms | 120ms | ✅ PASS |
+   | 状态检查 | < 50ms | 65ms | < 80ms | 95ms | ❌ FAIL |
+
+   ### 吞吐量分析
+   | 指标 | 目标值 | 实际值 | 达成率 | 状态 |
+   |------|--------|--------|--------|------|
+   | 总 TPS | 500/s | 480/s | 96% | ⚠️ WARNING |
+
+   ### 错误率分析
+   | 错误类型 | 目标值 | 实际值 | 状态 |
+   |---------|--------|--------|------|
+   | HTTP 4xx | < 0.1% | 0.05% | ✅ PASS |
+   | HTTP 5xx | < 0.05% | 0.02% | ✅ PASS |
+   | 总错误率 | < 0.1% | 0.07% | ✅ PASS |
+
+   ## 性能瓶颈分析
+
+   ### 响应时间分布
+   - 90% 请求 < 100ms
+   - 95% 请求 < 150ms
+   - 99% 请求 < 300ms
+
+   ### 系统资源使用
+   - CPU 峰值：68%（目标 < 70%）✅
+   - 内存峰值：75%（目标 < 80%）✅
+
+   ## 优化建议
+
+   ### 立即优化（P0）
+   无
+
+   ### 建议优化（P1）
+   1. **状态检查接口优化**
+      - 添加 Redis 缓存
+      - 优化 SQL 查询
+      - 预计提升：响应时间减少 30%
+
+   ### 长期优化（P2）
+   1. **数据库连接池调优**
+   2. **负载均衡策略优化**
+
+   ## 附录
+
+   ### 测试数据统计
+   - 总请求数：1,440,000
+   - 成功请求：1,438,992
+   - 失败请求：1,008
+   - 平均响应时间：45ms
+   ```
+
+7. **生成结构化数据**
+
+   同时生成 `perf-analysis.json` 用于 CI/CD 集成：
+
+   ```json
+   {
+     "overall_status": "WARNING",
+     "p0_passed": true,
+     "p1_passed": false,
+     "p2_passed": true,
+     "failed_metrics": [
+       {
+         "interface": "状态检查",
+         "metric": "p95_response_time",
+         "expected": 50,
+         "actual": 65,
+         "priority": "P1"
+       }
+     ],
+     "total_requests": 1440000,
+     "interface_count": 3
+   }
+   ```
+
+### 输出
+
+```
+## ✓ 步骤 2.6 完成：性能分析报告已生成
+
+**文件：** testspec/changes/<name>/perf-report.md
+**结构化数据：** testspec/changes/<name>/perf-analysis.json
+
+### 质量门禁结果
+- 整体状态：✅ PASS / ⚠️ WARNING / ❌ FAIL
+- P0 指标：通过/不通过
+- 总请求数：X 个
+- 平均响应时间：X ms
+
+### 不达标项（如有）
+- 接口名称：指标类型 - 目标值 vs 实际值
+```
+
+### 确认继续
+
+使用 **AskUserQuestion tool** 询问：
+
+> **步骤 2.6 已完成。**
+> 
+> 性能分析报告已生成，质量门禁状态：[PASS/WARNING/FAIL]
+> 
+> **下一步选择：**
+> 
+> 选项：
+> - `功能测试` - 进入步骤 3（编写功能测试点）
+> - `归档` - 直接归档性能测试工作（跳过功能测试）
+> - `暂停` - 稍后继续
+> - `修改` - 修改 perf-report.md 后再继续
+
+如果选择"功能测试"，进入步骤 3。
+如果选择"归档"，跳转到步骤 6。
 
 ---
 
@@ -485,9 +780,12 @@ TestSpec 完整测试工作流 - 从需求到归档的一站式测试流程。
    检查以下文件是否存在：
    - `proposal.md` ✓
    - `requirements-analysis.md` ✓
-   - `specs/testpoints.md` ✓
-   - `artifacts/*_cases.xlsx` 或 `*_cases.xmind` ✓
-   - `report.md` ✓
+   - `specs/testpoints.md` ✓（如果执行了功能测试分支）
+   - `specs/perf-spec.md` ✓（如果执行了性能测试分支）
+   - `perf-report.md` ✓（如果执行了性能分析）
+   - `artifacts/*_cases.xlsx` 或 `*_cases.xmind` ✓（如果生成了测试用例）
+   - `artifacts/perf-scripts/*` ✓（如果生成了压测脚本）
+   - `report.md` ✓（如果执行了功能测试报告）
 
    如果有缺失，显示警告但允许继续。
 
@@ -521,11 +819,15 @@ TestSpec 完整测试工作流 - 从需求到归档的一站式测试流程。
 ### 归档内容
 - proposal.md
 - requirements-analysis.md
-- specs/testpoints.md
-- artifacts/<name>_cases.xlsx
-- artifacts/<name>_cases.xmind
-- report.md
-- testcases.json
+- specs/testpoints.md（如有）
+- specs/perf-spec.md（如有）
+- perf-report.md（如有）
+- perf-analysis.json（如有）
+- artifacts/<name>_cases.xlsx（如有）
+- artifacts/<name>_cases.xmind（如有）
+- artifacts/perf-scripts/（如有）
+- report.md（如有）
+- testcases.json（如有）
 
 ---
 
@@ -534,9 +836,11 @@ TestSpec 完整测试工作流 - 从需求到归档的一站式测试流程。
 **完整流程已完成：**
 1. ✓ 新建测试工作
 2. ✓ 需求分析和梳理
-3. ✓ 编写测试点
-4. ✓ 生成测试用例
-5. ✓ 生成测试报告
+2.5 ✓ 性能测试建模（如有）
+2.6 ✓ 性能监控与分析（如有）
+3. ✓ 编写测试点（如有）
+4. ✓ 生成测试用例（如有）
+5. ✓ 生成测试报告（如有）
 6. ✓ 归档测试工作
 
 测试工作已完成并归档。可以开始新的测试工作（使用 `/testspec:workflow`）。
@@ -549,6 +853,8 @@ TestSpec 完整测试工作流 - 从需求到归档的一站式测试流程。
 如果工作流在某个步骤暂停，可以从该步骤恢复：
 
 - **从步骤 2 开始**：`/testspec:workflow <name> --from analysis`
+- **从步骤 2.5 开始**：`/testspec:workflow <name> --from perf`
+- **从步骤 2.6 开始**：`/testspec:workflow <name> --from perf-analysis`
 - **从步骤 3 开始**：`/testspec:workflow <name> --from points`
 - **从步骤 4 开始**：`/testspec:workflow <name> --from generate`
 - **从步骤 5 开始**：`/testspec:workflow <name> --from report`
@@ -557,6 +863,8 @@ TestSpec 完整测试工作流 - 从需求到归档的一站式测试流程。
 检测已完成的步骤：
 - 如果 `proposal.md` 存在 → 步骤 1 已完成
 - 如果 `requirements-analysis.md` 存在 → 步骤 2 已完成
+- 如果 `specs/perf-spec.md` 存在 → 步骤 2.5 已完成
+- 如果 `perf-report.md` 存在 → 步骤 2.6 已完成
 - 如果 `specs/testpoints.md` 存在 → 步骤 3 已完成
 - 如果 `artifacts/*_cases.*` 存在 → 步骤 4 已完成
 - 如果 `report.md` 存在 → 步骤 5 已完成
