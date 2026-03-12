@@ -1,0 +1,74 @@
+{
+  "overall_status": "WARNING",
+  "p0_passed": true,
+  "p1_passed": false,
+  "p2_passed": true,
+  "failed_metrics": [
+    {
+      "interface": "状态检查",
+      "metric": "p95_response_time",
+      "expected": 50,
+      "actual": 65.8,
+      "priority": "P1"
+    }
+  ],
+  "total_requests": 144000,
+  "interface_count": 3,
+  "summary": {
+    "total_tps": 480,
+    "target_tps": 500,
+    "tps_achievement": 0.96,
+    "avg_response_time": 55.2,
+    "p95_response_time": 85.2,
+    "p99_response_time": 120.5,
+    "error_rate": 0.0007,
+    "max_error_rate": 0.001
+  },
+  "interfaces": {
+    "用户登录": {
+      "requests": 100800,
+      "errors": 50,
+      "error_rate": 0.0005,
+      "avg_response_time": 68.2,
+      "p95_response_time": 85.2,
+      "p99_response_time": 120.5,
+      "target_p95": 100,
+      "p95_passed": true
+    },
+    "状态检查": {
+      "requests": 28800,
+      "errors": 15,
+      "error_rate": 0.0005,
+      "avg_response_time": 52.3,
+      "p95_response_time": 65.8,
+      "p99_response_time": 95.2,
+      "target_p95": 50,
+      "p95_passed": false
+    },
+    "用户登出": {
+      "requests": 14400,
+      "errors": 5,
+      "error_rate": 0.0003,
+      "avg_response_time": 35.1,
+      "p95_response_time": 45.3,
+      "p99_response_time": 78.9,
+      "target_p95": 100,
+      "p95_passed": true
+    }
+  },
+  "recommendations": [
+    {
+      "priority": "P1",
+      "interface": "状态检查",
+      "issue": "P95 响应时间超标",
+      "suggestion": "添加 Redis 缓存，优化数据库查询"
+    }
+  ],
+  "metadata": {
+    "test_duration": "10 minutes",
+    "concurrent_users": 100,
+    "test_tool": "K6",
+    "test_environment": "test-api.example.com",
+    "analysis_time": "2025-02-11T15:45:23Z"
+  }
+}

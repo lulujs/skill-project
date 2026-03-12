@@ -254,6 +254,39 @@ cp -r testspec/changes/archive/2025-01-15-user-login testspec/changes/user-login
 - CI/CD 流水线集成
 - 性能趋势分析
 
+## 🔧 支持的命令
+
+### 完整工作流命令
+
+| 命令 | 功能 | 示例 |
+|------|------|------|
+| `/testspec:workflow <name>` | 完整测试工作流 | `/testspec:workflow user-login` |
+
+### 分步执行命令
+
+| 命令 | 功能 | 示例 |
+|------|------|------|
+| `/testspec:new <name>` | 新建测试工作 | `/testspec:new user-login` |
+| `/testspec:analysis <name>` | 需求分析 | `/testspec:analysis user-login` |
+| `/testspec:points <name>` | 编写测试点 | `/testspec:points user-login` |
+| `/testspec:generate <name> <format>` | 生成测试用例 | `/testspec:generate user-login excel` |
+| `/testspec:report <name>` | 生成测试报告 | `/testspec:report user-login` |
+| `/testspec:archive <name>` | 归档测试工作 | `/testspec:archive user-login` |
+
+### 性能测试命令
+
+| 命令 | 功能 | 示例 |
+|------|------|------|
+| `/testspec:perf <name>` | 性能测试建模 | `/testspec:perf user-login` |
+| `/testspec:perf-script <name> <tool>` | 生成压测脚本 | `/testspec:perf-script user-login k6` |
+| `/testspec:perf-analysis <name>` | 性能监控与分析 | `/testspec:perf-analysis user-login` |
+
+### 支持的压测工具
+
+- **K6**：现代化 JavaScript 压测工具（推荐）
+- **Locust**：Python 压测工具，易于编写和维护
+- **JMeter**：企业级压测工具，图形化界面
+
 ## 💡 最佳实践
 
 ### 测试提案编写

@@ -5,7 +5,7 @@
 
 ## 工作概述
 
-已成功将性能测试建模（Perf-Modeling）集成到 TestSpec 系统中，实现了基于 SDT（规格驱动测试）的性能测试方法。
+已成功将性能测试建模（Perf-Modeling）和性能监控与分析（Perf-Analysis）完整集成到 TestSpec 系统中，实现了基于 SDT（规格驱动测试）的完整性能测试闭环。
 
 ---
 
@@ -34,6 +34,22 @@
 - 根据 perf-spec.md 生成可执行的压测脚本
 - 支持 Locust、JMeter、K6、Gatling
 - 输出到 artifacts/perf-scripts/ 目录
+
+#### 1.3 testspec-perf-analysis（新增）
+**文件：** `skills/testspec-perf-analysis/SKILL.md`
+
+**功能：**
+- 解析压测结果文件（K6/Locust/JMeter）
+- 与 perf-spec.md 中的 SLA 指标进行精确对比
+- 生成详细的性能分析报告
+- 质量门禁判定（PASS/WARNING/FAIL）
+- 支持 CI/CD 集成的结构化数据输出
+
+**核心理念：**
+- 自动化分析：无需手动查看压测日志
+- 规格对比：与预设的 SLA 指标进行精确对比
+- 质量门禁：自动判定通过/不通过，支持 CI/CD 集成
+- 数据闭环：从规格到执行到分析的完整闭环
 
 ### 2. 详细模板创建
 
@@ -64,9 +80,10 @@
 
 **新增内容：**
 - 在步骤 2（需求分析）后增加可选的步骤 2.5（性能测试建模）
+- 新增步骤 2.6（性能监控与分析）
 - 用户可选择"功能测试"或"性能测试"分支
-- 性能测试分支可生成压测脚本或继续功能测试
-- 更新流程概览图，显示性能测试分支
+- 性能测试分支支持完整的建模→脚本生成→执行→分析闭环
+- 更新流程概览图，显示完整的性能测试分支
 
 **流程图：**
 ```
@@ -75,7 +92,9 @@
 2. 需求分析 → 生成 requirements-analysis.md
    ↓ [选择测试类型]
    ├─ 2.5 性能测试建模 → 生成 specs/perf-spec.md (可选分支)
-   │   ↓ [生成压测脚本或继续功能测试]
+   │   ↓ [生成压测脚本]
+   │   2.6 性能监控与分析 → 解析压测结果，生成 perf-report.md
+   │   ↓ [继续功能测试或结束]
    └─ 3. 编写测试点 → 生成 specs/testpoints.md
        ↓ [确认继续]
 4. 生成测试用例 → 导出 Excel/XMind 到 artifacts/
@@ -98,7 +117,7 @@
 - 实际的资源配置和数据规格
 - 明确的通过/不通过标准
 
-### 5. 脚本生成工具
+### 5. 脚本生成与分析工具
 
 #### 5.1 多工具支持
 支持生成多种压测工具的脚本：
@@ -115,6 +134,23 @@
 - 文件：`skills/testspec-perf-script/scripts/generate_jmeter.py`
 - 特性：JMX 配置文件，企业级工具，完整的断言和监听器配置
 
+#### 5.2 性能分析工具
+
+**K6 结果分析器（推荐）**
+- 文件：`skills/testspec-perf-analysis/scripts/analyze_k6_results.py`
+- 功能：解析 K6 JSON 结果，与 SLA 规格对比，生成详细分析报告
+- 特性：
+  - 自动提取 P50/P95/P99 响应时间
+  - 计算实际 TPS 和错误率
+  - 按接口分组统计
+  - 质量门禁判定（P0/P1/P2 分级）
+  - 生成结构化数据支持 CI/CD
+
+**支持的结果格式：**
+- K6：`--out json=artifacts/k6-results.json`
+- Locust：`artifacts/locust-stats.json`
+- JMeter：`artifacts/results.jtl`
+
 ### 6. 文档更新
 
 #### 6.1 README.md 更新
@@ -122,9 +158,21 @@
 
 **新增内容：**
 - 性能测试使用场景
-- perf-spec.md 文档说明
-- 新增 testspec-perf 和 testspec-perf-script skills
+- perf-spec.md 和 perf-report.md 文档说明
+- 新增 testspec-perf-analysis skill 说明
+- 性能监控与分析使用场景
+- 支持的命令表格（包含性能分析命令）
 - 性能测试最佳实践
+
+#### 6.2 工作流文档更新
+**文件：** `workflows/testspec-workflow.md`
+
+**新增内容：**
+- 步骤 2.6：性能监控与分析详细说明
+- 支持的压测结果格式（K6/Locust/JMeter）
+- 质量门禁判定逻辑
+- 性能分析报告模板
+- 恢复中断工作流的新步骤
 
 ---
 
@@ -134,6 +182,7 @@
 - **规格驱动**：通过规格将业务需求转化为技术指标
 - **不盲测**：基于需求分析识别关键性能场景
 - **可度量**：明确的性能指标和判定标准
+- **闭环分析**：从规格到执行到分析的完整数据闭环
 
 ### 2. 完整的建模流程
 - **业务场景筛选**：从需求中识别高频、高消耗、入口流量点
@@ -141,13 +190,19 @@
 - **指标规格定义**：响应时间、吞吐量、错误率、资源利用率
 - **数据规格管理**：铺底数据、参数化数据、数据分布
 
-### 3. 多工具支持
+### 3. 自动化分析体系
+- **多格式支持**：K6 JSON、Locust CSV/JSON、JMeter JTL
+- **精确对比**：与 perf-spec.md 中的 SLA 指标逐一对比
+- **质量门禁**：P0/P1/P2 分级判定，支持 CI/CD 集成
+- **详细报告**：包含瓶颈分析、优化建议、统计数据
+
+### 4. 多工具支持
 - **Locust**：Python 脚本，易于编写和维护，适合快速开发
-- **K6**：JavaScript 脚本，现代化工具，高性能和丰富的内置功能
+- **K6**：JavaScript 脚本，现代化工具，高性能和丰富的内置功能（推荐）
 - **JMeter**：JMX 配置文件，企业级工具，图形化界面和完整的测试套件
 - **Gatling**：Scala 脚本，高性能压测工具（基础支持）
 
-### 4. 全面的监控体系
+### 5. 全面的监控体系
 - **应用层**：接口响应时间、TPS、错误率、JVM 指标
 - **系统层**：CPU、内存、磁盘、网络
 - **数据库**：慢查询、连接池、锁等待、缓冲池
@@ -157,7 +212,7 @@
 
 ## 🚀 使用方法
 
-### 1. 基本使用流程
+### 1. 完整性能测试流程
 
 ```bash
 # 1. 创建测试工作
@@ -165,30 +220,85 @@
 
 # 2. 完成需求分析后选择"性能测试"
 # 3. 系统生成 perf-spec.md
-# 4. 可选择生成压测脚本
-/testspec:perf-script api-performance locust
+# 4. 生成压测脚本
+/testspec:perf-script api-performance k6
 
-# 5. 执行压测
+# 5. 执行压测（用户手动执行）
 cd testspec/changes/api-performance/artifacts/perf-scripts/
-locust -f locust_test.py --host=http://localhost:8080
+k6 run --out json=../k6-results.json load_test.js
+
+# 6. 分析压测结果
+/testspec:perf-analysis api-performance
+
+# 7. 查看分析报告
+# - perf-report.md：详细分析报告
+# - perf-analysis.json：结构化数据（CI/CD 集成）
 ```
 
-### 2. 单独使用性能建模
+### 2. 单独使用性能分析
 
 ```bash
-# 直接调用性能建模 skill
-/testspec:perf api-performance
+# 已有 perf-spec.md 和压测结果文件
+/testspec:perf-analysis api-performance
 
-# 生成压测脚本
-/testspec:perf-script api-performance locust
+# 支持的结果文件格式：
+# - artifacts/k6-results.json（K6 结果）
+# - artifacts/locust-stats.json（Locust 结果）
+# - artifacts/results.jtl（JMeter 结果）
 ```
 
-### 3. 支持的命令
+### 3. CI/CD 集成
+
+```yaml
+# .github/workflows/performance-test.yml
+name: Performance Test
+
+on: [push, pull_request]
+
+jobs:
+  performance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v2
+      
+      - name: Run K6 Performance Test
+        run: |
+          k6 run --out json=artifacts/k6-results.json load_test.js
+      
+      - name: Analyze Performance Results
+        run: |
+          python skills/testspec-perf-analysis/scripts/analyze_k6_results.py \
+            --spec-file specs/perf-spec.md \
+            --results-file artifacts/k6-results.json \
+            --output perf-report.md
+      
+      - name: Check Quality Gate
+        run: |
+          # 检查 perf-analysis.json 中的 overall_status
+          # PASS: 继续部署
+          # WARNING: 需要人工审核
+          # FAIL: 阻止部署
+          python -c "
+          import json
+          with open('perf-analysis.json') as f:
+              data = json.load(f)
+          status = data['overall_status']
+          if status == 'FAIL':
+              exit(1)
+          elif status == 'WARNING':
+              exit(2)
+          else:
+              exit(0)
+          "
+```
+
+### 4. 支持的命令
 
 | 命令 | 功能 | 示例 |
 |------|------|------|
 | `/testspec:perf <name>` | 性能测试建模 | `/testspec:perf user-login` |
-| `/testspec:perf-script <name> <tool>` | 生成压测脚本 | `/testspec:perf-script user-login locust` |
+| `/testspec:perf-script <name> <tool>` | 生成压测脚本 | `/testspec:perf-script user-login k6` |
+| `/testspec:perf-analysis <name>` | 性能监控与分析 | `/testspec:perf-analysis user-login` |
 | `/testspec:workflow <name> --type perf` | 性能测试工作流 | `/testspec:workflow api-perf --type perf` |
 
 ---
@@ -200,10 +310,13 @@ locust -f locust_test.py --host=http://localhost:8080
 | 测试设计 | 凭经验设计 | 基于需求分析的规格驱动 |
 | 负载模型 | 简单的并发数 | 真实业务行为建模 |
 | 指标定义 | 模糊的"快"、"慢" | 明确的 P95/P99 阈值 |
+| 结果分析 | 手动查看日志 | 自动化分析和对比 |
 | 判定标准 | 主观判断 | 量化的通过/不通过标准 |
-| 文档化 | 测试报告 | 完整的规格文档 |
+| 质量门禁 | 人工判断 | 自动化质量门禁（P0/P1/P2） |
+| 文档化 | 测试报告 | 完整的规格文档 + 分析报告 |
 | 可重复性 | 依赖个人经验 | 标准化流程 |
 | 脚本生成 | 手工编写 | 自动生成 |
+| CI/CD 集成 | 难以集成 | 结构化数据，易于集成 |
 | 版本控制 | 难以管理 | Markdown 文件，Git 友好 |
 
 ---
@@ -289,14 +402,22 @@ locust -f locust_test.py --host=http://localhost:8080
 
 ## 🎉 总结
 
-性能测试规格（Perf-Spec）的集成为 TestSpec 系统带来了：
+性能测试规格（Perf-Spec）和性能监控与分析（Perf-Analysis）的完整集成为 TestSpec 系统带来了：
 
-1. **完整的性能测试方法论**：从需求到脚本的端到端流程
+1. **完整的性能测试闭环**：从需求到规格到脚本到执行到分析的端到端流程
 2. **规格驱动的测试设计**：避免盲目压测，基于业务需求设计
 3. **自动化脚本生成**：减少手工编写，提高效率
-4. **标准化的文档格式**：便于版本控制和团队协作
-5. **灵活的集成方式**：可选分支，不影响现有流程
+4. **智能化结果分析**：自动解析压测结果，与 SLA 规格精确对比
+5. **质量门禁集成**：P0/P1/P2 分级判定，支持 CI/CD 流水线
+6. **标准化的文档格式**：便于版本控制和团队协作
+7. **灵活的集成方式**：可选分支，不影响现有流程
 
-这个实现完全符合你提出的需求，将 SDT 的理念应用到性能测试领域，实现了从"虚"的业务目标到"实"的压测指标的转化。
+这个实现完全符合你提出的需求，将 SDT 的理念应用到性能测试领域，实现了从"虚"的业务目标到"实"的压测指标，再到"准"的结果分析的完整转化。
+
+**核心价值：**
+- **规格驱动**：不再凭经验盲测，而是基于明确的业务需求和技术指标
+- **自动化分析**：告别手动查看日志，系统自动分析并给出明确结论
+- **质量门禁**：从主观判断转向客观的量化标准
+- **数据闭环**：从规格制定到结果分析的完整数据闭环
 
 如果需要进一步的功能扩展或优化，随时告诉我！
